@@ -4,10 +4,10 @@
 
 Drive 위치
 - 원본 폴더(수정 금지): https://drive.google.com/drive/folders/1KirrF2V_Bbi17wPS2RjgZ20swwYZxMr2
-- `주간수신함`, `누적`, `변경목록` 폴더: 첫 실행 때 원본 폴더 아래에 만들고 ID를 여기에 적는다.
-  - 주간수신함: (미생성)
-  - 누적: (미생성)
-  - 변경목록: (미생성)
+- 원본 폴더 아래 agent용 폴더(ID):
+  - 주간수신함: `15GOge2df4fHoDpT4taTFBc_A2vWw5UmY`
+  - 누적: `1gqi8hhliZJcfh4lO_2DLdmAp3O6_i5zR`
+  - 변경목록: `1Pwa-JDgeH6mtCLC1wIedItHNzXAm-m-v`
 
 | 번호 | 자산 | 가계부 자산명 | 메일 발신자 | 메일 제목(포함) | 첨부 형식 | 암호 | 원본 파일 | 누적 시트 |
 |---|---|---|---|---|---|---|---|---|
