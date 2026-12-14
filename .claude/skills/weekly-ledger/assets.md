@@ -8,6 +8,7 @@ Drive 위치
   - 주간수신함: `15GOge2df4fHoDpT4taTFBc_A2vWw5UmY`
   - 누적: `1gqi8hhliZJcfh4lO_2DLdmAp3O6_i5zR` (현재본 `누적_NN_<자산>`, 지난 버전은 하위 `이전` 폴더 `1e0vXcw01AMwK-bK9PkgMP-Ae6kt4hZMk`)
   - 변경목록: `1Pwa-JDgeH6mtCLC1wIedItHNzXAm-m-v`
+  - 06_BC바로카드_명세서(명세서 PDF 원본, 암호 걸린 그대로): `1yVwUsYOweTcP5ZXg0OJuRvLyXyGN6ZSe`
 
 | 번호 | 자산 | 가계부 자산명 | 메일 발신자 | 메일 제목(포함) | 첨부 형식 | 암호 | 원본 파일 |
 |---|---|---|---|---|---|---|---|
