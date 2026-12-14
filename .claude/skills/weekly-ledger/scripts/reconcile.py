@@ -101,6 +101,7 @@ def reconcile(ledger_path, out_path, bank_paths):
     led_start, led_end = min(r["dt"] for r in led), max(r["dt"] for r in led)
     result, summary = [], []
     covered = set()
+    win_lo, win_hi = None, None
     for p in bank_paths:
         bank = load_bank(p)
         if not bank:
@@ -111,6 +112,8 @@ def reconcile(ledger_path, out_path, bank_paths):
         lo = max(bank[0]["dt"].replace(hour=0, minute=0, second=0), led_start.replace(hour=0, minute=0, second=0))
         hi = min(bank[-1]["dt"].replace(hour=23, minute=59, second=59), led_end.replace(hour=23, minute=59, second=59))
         bank = [b for b in bank if lo <= b["dt"] <= hi]
+        win_lo = lo if win_lo is None else min(win_lo, lo)
+        win_hi = hi if win_hi is None else max(win_hi, hi)
         flows = [f for f in ledger_flows(led, name, name in cards) if lo <= f[2]["dt"] <= hi]
         used, matched = set(), 0
         miss = []
@@ -138,6 +141,9 @@ def reconcile(ledger_path, out_path, bank_paths):
                 miss.remove(opp)
                 cancel += 1
         extra = [f for i, f in enumerate(flows) if i not in used]
+        # 카드 할인(명세서 결제일에 '…할인' 음수 지출로 적은 것)은 이용내역에 없다. 월간 명세서에서 확인한다
+        disc = [f for f in extra if name in cards and "할인" in str(f[2]["내용"]) and f[2]["금액"] < 0]
+        extra = [f for f in extra if f not in disc]
         # 금액 불일치: 남은 은행 거래와 남은 가계부 거래가 같은 방향, 1일 이내, 내용 비슷
         pairs = []
         for m in list(miss):
@@ -168,20 +174,22 @@ def reconcile(ledger_path, out_path, bank_paths):
                            ("-" if d == "out" else "+") + f"{amt:,}", act])
         summary.append(f"{asset}: 기간 {lo:%m-%d}~{hi:%m-%d}, 은행 {len(bank)}건 / 가계부 {len(flows)}건, 일치 {matched}건, "
                        f"누락 {len(miss)}, 불일치 {len(pairs)}, 가계부에만 {len(extra)}"
-                       + (f", 스윙 제외 {len(swing)}" if swing else "") + (f", 승인취소 상쇄 {cancel}쌍" if cancel else ""))
+                       + (f", 스윙 제외 {len(swing)}" if swing else "") + (f", 승인취소 상쇄 {cancel}쌍" if cancel else "")
+                       + (f", 카드할인 {len(disc)}건 {sum(f[1] for f in disc):,}원(명세서에서 확인)" if disc else ""))
     # 대조 범위 밖 자산
     other = defaultdict(lambda: [0, 0])
+    win_lo, win_hi = win_lo or led_start, win_hi or led_end
     for r in led:
-        if r["자산"] not in covered:
+        if r["자산"] not in covered and win_lo <= r["dt"] <= win_hi:
             other[r["자산"]][0] += 1
             other[r["자산"]][1] += round(r["금액"]) if r["유형"] != "수입" else 0
     registered = set(amap.values())
     for a, (n, s) in sorted(other.items()):
         if a in registered:
-            result.append(["이번 주 자료 없음", a, f"{led_start:%Y-%m-%d}~{led_end:%Y-%m-%d}", "", f"{n}건", f"지출 합계 {s:,}",
+            result.append(["이번 주 자료 없음", a, f"{win_lo:%Y-%m-%d}~{win_hi:%Y-%m-%d}", "", f"{n}건", f"지출 합계 {s:,}",
                            "assets.md에 있는 자산인데 이번 주 은행·카드 파일이 없음: 메일·업로드 확인"])
             continue
-        result.append(["대조 불가 자산", a, f"{led_start:%Y-%m-%d}~{led_end:%Y-%m-%d}", "", f"{n}건", f"지출 합계 {s:,}",
+        result.append(["대조 불가 자산", a, f"{win_lo:%Y-%m-%d}~{win_hi:%Y-%m-%d}", "", f"{n}건", f"지출 합계 {s:,}",
                        "은행 자료 없음(assets.md에 추가하면 대조 가능)"])
     order = {"가계부 누락": 0, "금액 불일치": 1, "가계부 중복 의심": 2, "가계부에만 있음": 3, "이번 주 자료 없음": 4, "대조 불가 자산": 5}
     result.sort(key=lambda x: (order[x[0]], x[1], x[2]))

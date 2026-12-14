@@ -160,6 +160,12 @@ def tables_from_file(path):
         for t in pd.read_html(io.StringIO(html)):
             yield [list(t.columns)] + t.astype(object).where(t.notna(), None).values.tolist()
         return
+    if path.lower().endswith(".xls"):  # 옛 Excel 형식(BC 이용내역 등). pip install xlrd
+        import xlrd
+        for sh in xlrd.open_workbook(path).sheets():
+            if sh.name.strip() not in SKIP_SHEETS:
+                yield [sh.row_values(i) for i in range(sh.nrows)]
+        return
     import openpyxl
     wb = openpyxl.load_workbook(path, data_only=True)
     for ws in wb:
