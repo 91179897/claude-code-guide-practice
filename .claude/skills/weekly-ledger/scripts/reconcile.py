@@ -17,14 +17,24 @@ WINDOW = timedelta(days=2)
 SWING_KINDS = {"SWING", "B-SWING", "AUTOSWNG", "BACKSWNG"}
 
 
-def asset_map():
-    """assets.md 표에서 {은행 자산: 가계부 자산명}."""
-    m = {}
+def asset_table():
+    """assets.md 표의 행들: [번호, 자산, 가계부 자산명, 발신자, 제목, 첨부 형식, ...]."""
+    rows = []
     for line in open(os.path.join(HERE, "..", "assets.md"), encoding="utf-8"):
         cells = [c.strip() for c in line.strip().strip("|").split("|")]
-        if len(cells) >= 3 and re.fullmatch(r"\d{2}", cells[0]):
-            m[cells[1]] = cells[2]
-    return m
+        if len(cells) >= 6 and re.fullmatch(r"\d{2}", cells[0]):
+            rows.append(cells)
+    return rows
+
+
+def asset_map():
+    """{자산: 가계부 자산명}."""
+    return {r[1]: r[2] for r in asset_table()}
+
+
+def card_assets():
+    """첨부 형식에 '카드'가 들어간 자산의 가계부 자산명."""
+    return {r[2] for r in asset_table() if "카드" in r[5]}
 
 
 def load_bank(path):
@@ -56,8 +66,9 @@ def load_ledger(path):
     return out
 
 
-def ledger_flows(led, name):
-    """가계부 행을 자산 name 기준 (방향, 금액) 흐름으로 바꾼다. 이체는 받는 쪽(분류=name)도 포함."""
+def ledger_flows(led, name, is_card=False):
+    """가계부 행을 자산 name 기준 (방향, 금액) 흐름으로 바꾼다. 이체는 받는 쪽(분류=name)도 포함.
+    카드는 결제대금 이체(은행 -> 카드)가 이용내역에 없으므로 뺀다(월간 명세서에서 확인)."""
     flows = []
     for r in led:
         amt = r["금액"]
@@ -67,7 +78,7 @@ def ledger_flows(led, name):
             else:  # 지출, 이체지출
                 d = "out" if amt >= 0 else "in"
             flows.append((d, abs(round(amt)), r))
-        elif r["유형"].startswith("이체") and r["분류"] == name:
+        elif r["유형"].startswith("이체") and r["분류"] == name and not is_card:
             flows.append(("in", abs(round(amt)), r))
     return flows
 
@@ -85,6 +96,7 @@ def similar(a, b):
 
 def reconcile(ledger_path, out_path, bank_paths):
     amap = asset_map()
+    cards = card_assets()
     led = load_ledger(ledger_path)
     led_start, led_end = min(r["dt"] for r in led), max(r["dt"] for r in led)
     result, summary = [], []
@@ -99,7 +111,7 @@ def reconcile(ledger_path, out_path, bank_paths):
         lo = max(bank[0]["dt"].replace(hour=0, minute=0, second=0), led_start.replace(hour=0, minute=0, second=0))
         hi = min(bank[-1]["dt"].replace(hour=23, minute=59, second=59), led_end.replace(hour=23, minute=59, second=59))
         bank = [b for b in bank if lo <= b["dt"] <= hi]
-        flows = [f for f in ledger_flows(led, name) if lo <= f[2]["dt"] <= hi]
+        flows = [f for f in ledger_flows(led, name, name in cards) if lo <= f[2]["dt"] <= hi]
         used, matched = set(), 0
         miss = []
         for b in bank:
@@ -163,10 +175,15 @@ def reconcile(ledger_path, out_path, bank_paths):
         if r["자산"] not in covered:
             other[r["자산"]][0] += 1
             other[r["자산"]][1] += round(r["금액"]) if r["유형"] != "수입" else 0
+    registered = set(amap.values())
     for a, (n, s) in sorted(other.items()):
+        if a in registered:
+            result.append(["이번 주 자료 없음", a, f"{led_start:%Y-%m-%d}~{led_end:%Y-%m-%d}", "", f"{n}건", f"지출 합계 {s:,}",
+                           "assets.md에 있는 자산인데 이번 주 은행·카드 파일이 없음: 메일·업로드 확인"])
+            continue
         result.append(["대조 불가 자산", a, f"{led_start:%Y-%m-%d}~{led_end:%Y-%m-%d}", "", f"{n}건", f"지출 합계 {s:,}",
                        "은행 자료 없음(assets.md에 추가하면 대조 가능)"])
-    order = {"가계부 누락": 0, "금액 불일치": 1, "가계부 중복 의심": 2, "가계부에만 있음": 3, "대조 불가 자산": 4}
+    order = {"가계부 누락": 0, "금액 불일치": 1, "가계부 중복 의심": 2, "가계부에만 있음": 3, "이번 주 자료 없음": 4, "대조 불가 자산": 5}
     result.sort(key=lambda x: (order[x[0]], x[1], x[2]))
     with open(out_path, "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
