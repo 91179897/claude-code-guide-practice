@@ -119,8 +119,11 @@ def reconcile(ledger_path, out_path, bank_paths):
         miss = []
         for b in bank:
             d, amt = ("out", b["출금"]) if b["출금"] else ("in", b["입금"])
+            # 카드 이용내역의 부분취소는 취소일 없이 이용일에 놓인다. 가계부에는 실제 취소일에 적으므로 이용일 뒤 90일까지 찾는다
+            late = timedelta(days=90) if b["구분"].startswith("부분취소") else WINDOW
             cands = [(abs((f[2]["dt"] - b["dt"]).total_seconds()), i) for i, f in enumerate(flows)
-                     if i not in used and f[0] == d and f[1] == amt and abs(f[2]["dt"] - b["dt"]) <= WINDOW]
+                     if i not in used and f[0] == d and f[1] == amt
+                     and -WINDOW <= f[2]["dt"] - b["dt"] <= late]
             if cands:
                 used.add(min(cands)[1])
                 matched += 1

@@ -33,7 +33,7 @@ description: 매주 일요일 가계부 점검. 은행·페이 거래내역 메�
    - xlsx: `LEDGER_PW=<입력값> python3 -I $SK/decrypt.py mail/NN.xlsx dec/NN.xlsx`
    - 우리은행: `LEDGER_PW=<입력값> NODE_PATH=$(npm root -g) node $SK/woori_html.js mail/01.html dec/01.html`
    - 실패하면 비밀번호를 다시 묻는다. 세 번 실패하면 그 자산은 건너뛴다.
-5. **표준화**: `python3 -I $SK/normalize.py NN norm/week_NN.csv dec/NN.*`. 카드는 assets.md의 이용카드 코드를 붙인다(예: `normalize.py 06 norm/week_06.csv --card V099 mail/06.xlsx`).
+5. **표준화**: `python3 -I $SK/normalize.py NN norm/week_NN.csv dec/NN.*`. 카드는 assets.md의 이용카드 코드를 붙인다(예: `normalize.py 06 norm/week_06.csv --card V099 mail/06.xlsx`). 하나카드(07)는 `hana_usage.py`로 바꾼다(assets.md 07 절).
    표준 열은 `날짜시각, 자산, 구분, 내용, 출금, 입금, 잔액`이다. 0건이거나 날짜 범위가 이상하면 머리행이 바뀐 것이다. 아래 "형식이 바뀐 경우"를 따른다.
 6. **누적 시트 갱신**: 기존 시트는 이 연결로 내용을 고칠 수 없다. 그래서 매주 새로 만들고 이전 것은 옮겨 둔다.
    1. `누적` 폴더의 `누적_NN_<자산>` 시트를 CSV로 내려받아 `norm/prev_NN.csv`로 저장한다.
