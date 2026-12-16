@@ -80,7 +80,7 @@ Drive 위치
   - 첨부 `hanacard_YYYYMMDD.html`(결제일)은 보안메일이다. 비밀번호는 생년월일 6자리이며 매번 사용자에게 받는다.
   - 복호화: `LEDGER_PW=<받은 값> node $SK/hana_open.js mail/hanacard_YYYYMMDD.html dec/07_stmt.html`
   - 누적: `python3 -I $SK/hana_statement.py prev.xlsx dec/07_stmt.html new.xlsx --actual <우리은행 출금액> [--note T]` (첫 달은 prev 자리에 `-`)
-    - 누적 시트 `누적_07_하나카드_명세서`(탭: 안내·월별·상세). 확인합계(원금+수수료−할인)가 청구액과 다르면 멈춘다.
+    - 누적 시트 `누적_07_하나카드_명세서`(탭: 안내·월별·상세). 확인합계(원금+수수료, 할인은 원금에 이미 반영)가 청구액과 다르면 멈춘다.
     - 같은 결제월을 다시 넣으면 그 달을 덮고, 실제 결제·비고는 유지한다.
   - 원본 html(암호 걸린 그대로)은 `원본/07_하나카드_명세서` 폴더(`1Y9w_Eaa3BdggmFkQPOqAA83E2m65wmJk`)에 `하나카드_명세서_YYYYMMDD.html`로 올린다. 복호화본은 올리지 않는다.
   - 명세서의 수수료(할부수수료·해외서비스수수료 0.2%)와 연회비로 `하나카드_전체기간대조`의 가계부 입력안 금액을 확정한다.

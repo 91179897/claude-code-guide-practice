@@ -8,7 +8,7 @@ usage: hana_statement.py <누적.xlsx|-> <복호화.html> <새 누적.xlsx> [--a
   안내   : 열 설명
   월별   : 결제월, 결제일, 이용기간, 이용원금, 수수료, 할인, 명세서 청구액, 확인합계, 실제 결제, 차이, 상세 행수, 비고
   상세   : 결제월, 이용일, 가맹점, 이용금액, 이번달 원금, 수수료, 할인, 할부(회차/기간), 해외 현지금액, 통화, 환율, 원자료
-'확인합계'(=원금+수수료-할인)가 명세서 청구액과 다르면 멈춘다.
+'확인합계'(=원금+수수료)가 명세서 청구액과 다르면 멈춘다.
 """
 import html, re, sys
 import openpyxl
@@ -23,7 +23,8 @@ GUIDE = [
     ["", ""],
     ["출처", "Gmail hanacard@hanacard.co.kr 보안메일(html, 생년월일 6자리). hana_open.js로 복호화 후 hana_statement.py로 추가"],
     ["이용기간", "전월 13일 ~ 당월 12일(작성기준일 13일까지 매입분). 결제일 25일, 우리은행"],
-    ["확인합계", "이용원금 + 수수료 - 할인. 명세서 청구액과 같아야 함"],
+    ["확인합계", "이용원금 + 수수료. 명세서 청구액과 같아야 함"],
+    ["할인", "매입할인(주유·커피 등). 이용원금에 이미 빠져 있는 참고값"],
     ["차이", "실제 결제 - 명세서 청구액 (결제일 매출취소 대체 등)"],
     ["수수료", "할부수수료 + 해외서비스수수료(0.2%). 연회비는 상세에 가맹점 '연회비' 행으로 나옴"],
     ["가계부", "가계부 입력은 하나카드_전체기간대조 파일의 '가계부 입력안' 탭 기준"],
@@ -78,8 +79,9 @@ def parse(path):
             cur[k] = v
     N = lambda r, k: num(r[k]) if r.get(k) and NUM.match(r[k]) else 0
     tot = next(r for r in recs if (r["sec"] or "").startswith("D"))
-    principal, fee, disc = N(tot, "원금"), N(tot, "수수료"), N(tot, "할인금액")
-    rows = [r for r in recs if r["sec"] and r["sec"][0] not in "CD" and r.get("가맹점명")]
+    principal, fee, disc = N(tot, "원금"), N(tot, "수수료"), abs(N(tot, "할인금액"))
+    rows = [r for r in recs if r["sec"] and r["sec"][0] not in "CD" and r.get("가맹점명")
+            and not r["가맹점명"].startswith("카드소계")]
 
     # 해외 이용내역 표: 날짜 … 통화, 현지금액, 미화, 환율, 원금, 수수료
     fx = {}
@@ -95,7 +97,7 @@ def parse(path):
         hit = next((x for x in fx.get(d, []) if x[3] == N(r, "원금")), None)
         inst = f"{r.get('회차', '')}/{r['할부기간']}" if r.get("할부기간") else ""
         det.append([d, r["가맹점명"], N(r, "사용금액"), N(r, "원금"), N(r, "수수료"),
-                    N(r, "할인금액"), inst,
+                    abs(N(r, "할인금액")), inst,
                     hit[1] if hit else None, hit[0] if hit else None, hit[2] if hit else None,
                     " / ".join(f"{k} {v}" for k, v in r.items()
                                if k not in ("sec", "이용일자", "가맹점명"))])
@@ -112,7 +114,7 @@ def main(a):
     src, dec, out = a
     p = parse(dec)
     ym = p["pay_date"][:7]
-    check = p["principal"] + p["fee"] - p["disc"]
+    check = p["principal"] + p["fee"]
     if check != p["total"]:
         sys.exit(f"확인합계 {check:,} != 청구액 {p['total']:,}: 파싱 확인 필요")
     if src == "-":
@@ -144,17 +146,17 @@ def main(a):
     body = sorted([list(r) for r in mon.iter_rows(min_row=2, values_only=True)], key=lambda r: r[0])
     mon.delete_rows(2, mon.max_row)
     for k, r in enumerate(body, 2):
-        r[7] = f"=D{k}+E{k}-F{k}"
+        r[7] = f"=D{k}+E{k}"
         r[9] = f'=IF(I{k}="","",I{k}-G{k})'
         r[10] = f"=COUNTIF(상세!A:A,A{k})"
         mon.append(r)
     n = len(body) + 1
     mon.append(["합계", None, None] + [f"=SUM({c}2:{c}{n})" for c in "DEFGHIJ"])
-    drows = sorted([list(r) for r in det.iter_rows(min_row=2, values_only=True)], key=lambda r: (r[0], r[1]))
+    drows = sorted([list(r) for r in det.iter_rows(min_row=2, values_only=True)], key=lambda r: (r[0] or "", r[1] or ""))
     det.delete_rows(2, det.max_row)
     for r in drows: det.append(r)
     wb.save(out)
-    print(f"{ym}: 청구 {p['total']:,} = 원금 {p['principal']:,} + 수수료 {p['fee']:,} - 할인 {p['disc']:,}, 상세 {len(p['det'])}행")
+    print(f"{ym}: 청구 {p['total']:,} = 원금 {p['principal']:,} + 수수료 {p['fee']:,} (할인 {p['disc']:,}은 원금에 반영), 상세 {len(p['det'])}행")
 
 
 if __name__ == "__main__":
